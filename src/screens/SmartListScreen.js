@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, StatusBar, ActivityIndicator, TextInput, ScrollView, Image as RNImage } from 'react-native';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, StatusBar, ActivityIndicator, TextInput, ScrollView, Image as RNImage, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -34,6 +34,7 @@ export default function SmartListScreen({ navigation }) {
   const [userLocation, setUserLocation] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filtroAtivo, setFiltroAtivo] = useState('todos');
+  const [refreshing, setRefreshing] = useState(false); // 🚨 ADICIONADO
   const cacheRef = useRef({ cidade: null, data: null });
   const { isConnected } = useConnectivity();
 
@@ -41,7 +42,6 @@ export default function SmartListScreen({ navigation }) {
     const carregar = async () => {
       if (!cidadeAtual?.slug) return;
 
-      // Cache em memória (sessão atual)
       if (cacheRef.current.cidade === cidadeAtual.slug && cacheRef.current.data) {
         setData(cacheRef.current.data);
         setLoading(false);
@@ -60,7 +60,6 @@ export default function SmartListScreen({ navigation }) {
           setUserLocation({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
         }
 
-        // 🚨 TENTAR CACHE PRIMEIRO
         const cacheKey = `cidade_${cidadeAtual.slug}`;
         const dadosCache = await obterCache(cacheKey);
 
@@ -120,6 +119,61 @@ export default function SmartListScreen({ navigation }) {
     };
     carregar();
   }, [cidadeAtual?.slug]);
+
+  // 🚨 NOVO: Função para recarregar dados (força busca online)
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      let loc = null;
+      if (status === 'granted') {
+        loc = await Location.getCurrentPositionAsync({});
+        setUserLocation({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
+      }
+
+      const [turismo, restaurantes, acomodacoes, servicos, eventos] = await Promise.allSettled([
+        api.get('/pontos-turisticos', cidadeAtual.slug),
+        api.get('/restaurantes', cidadeAtual.slug),
+        api.get('/acomodacoes', cidadeAtual.slug),
+        api.get('/servicos', cidadeAtual.slug),
+        api.get('/eventos', cidadeAtual.slug),
+      ]);
+
+      const turismoData = turismo.status === 'fulfilled' ? turismo.value : [];
+      const restaurantesData = restaurantes.status === 'fulfilled' ? restaurantes.value : [];
+      const acomodacoesData = acomodacoes.status === 'fulfilled' ? acomodacoes.value : [];
+      const servicosData = servicos.status === 'fulfilled' ? servicos.value : [];
+      const eventosData = eventos.status === 'fulfilled' ? eventos.value : [];
+
+      const lista = [];
+      const adicionar = (items, categoriaKey) => {
+        if (Array.isArray(items)) {
+          items.forEach((item) => {
+            const lat = parseFloat(item.latitude), lng = parseFloat(item.longitude);
+            let dist = null;
+            if (loc && !isNaN(lat) && !isNaN(lng)) {
+              const d = calcularDistancia(loc.coords.latitude, loc.coords.longitude, lat, lng);
+              dist = d ? parseFloat(d) : null;
+            }
+            lista.push({ ...item, categoriaKey, lat, lng, dist });
+          });
+        }
+      };
+      adicionar(turismoData, 'turismo');
+      adicionar(restaurantesData, 'gastronomia');
+      adicionar(acomodacoesData, 'hospedagem');
+      adicionar(servicosData, 'servicos');
+      adicionar(eventosData, 'evento');
+      if (loc) lista.sort((a, b) => (a.dist ?? 999) - (b.dist ?? 999));
+      
+      setData(lista);
+      cacheRef.current = { cidade: cidadeAtual.slug, data: lista };
+    } catch (error) {
+      console.error('Erro ao recarregar lista:', error);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [cidadeAtual]);
 
   const listaFiltrada = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -196,6 +250,15 @@ export default function SmartListScreen({ navigation }) {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
           style={styles.flatList}
+          // 🚨 ADICIONADO: RefreshControl
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor="#fff"
+              colors={['#fff']}
+            />
+          }
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <Ionicons name="compass-outline" size={44} color="rgba(255,255,255,0.6)" />

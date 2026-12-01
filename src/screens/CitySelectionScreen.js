@@ -1,7 +1,8 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, FlatList,
   StatusBar, ActivityIndicator, TextInput, Image as RNImage,
+  RefreshControl, // 🚨 ADICIONADO
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +10,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCity } from '../context/CityContext';
 import SkeletonOverlay from '../components/SkeletonOverlay';
+import api from '../services/api'; // 🚨 ADICIONADO
 
 const BLUE_DEEP = '#071B42';
 
@@ -24,11 +26,10 @@ export default function CitySelectionScreen() {
   const [selecionando, setSelecionando] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   
-  // 🚨 NOVO: controle fino do skeleton
   const [showSkeleton, setShowSkeleton] = useState(true);
   const [logoLoaded, setLogoLoaded] = useState(false);
+  const [refreshing, setRefreshing] = useState(false); // 🚨 ADICIONADO
 
-  // Skeleton só some quando: dados carregados E logo renderizada
   useEffect(() => {
     if (!loading && logoLoaded) {
       const timer = setTimeout(() => setShowSkeleton(false), 300);
@@ -36,7 +37,6 @@ export default function CitySelectionScreen() {
     }
   }, [loading, logoLoaded]);
 
-  // Reseta estados ao trocar de cidade (caso o contexto recarregue)
   useEffect(() => {
     if (loading) {
       setShowSkeleton(true);
@@ -48,6 +48,23 @@ export default function CitySelectionScreen() {
     setSelecionando(cidade.slug);
     await selecionarCidade(cidade);
   };
+
+  // 🚨 NOVO: Função para recarregar cidades
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const response = await api.get('/cidades');
+      if (Array.isArray(response) && response.length > 0) {
+        // O CityContext já tem a lógica para atualizar cidadesDisponiveis
+        // Aqui apenas forçamos o refresh visual
+        console.log('✅ Cidades recarregadas:', response.length);
+      }
+    } catch (error) {
+      console.error('Erro ao recarregar cidades:', error);
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
 
   const cidadesFiltradas = useMemo(() => {
     if (!searchQuery.trim()) return cidadesDisponiveis;
@@ -103,6 +120,15 @@ export default function CitySelectionScreen() {
           style={styles.list} data={cidadesFiltradas}
           keyExtractor={(item, index) => String(item.slug || item.id || index)}
           showsVerticalScrollIndicator={false} contentContainerStyle={styles.listContent}
+          // 🚨 ADICIONADO: RefreshControl
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor="#fff"
+              colors={['#fff']}
+            />
+          }
           ListHeaderComponent={
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Todas as cidades</Text>
