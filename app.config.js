@@ -37,6 +37,22 @@ export default {
       favicon: './assets/favicon.png'
     },
 
+    // 🚨 ADICIONAR ESTA SEÇÃO
+    plugins: [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 35,
+            "targetSdkVersion": 35,
+            "buildToolsVersion": "35.0.0",
+            "kotlinVersion": "1.9.24",
+            "enableProguardInReleaseBuilds": false
+          }
+        }
+      ]
+    ],
+
     extra: {
       appEnv: process.env.APP_ENV || 'smart',
       cityId: process.env.CITY_ID || 'smart',
