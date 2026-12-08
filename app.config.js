@@ -35,15 +35,11 @@ module.exports = {
     web: {
       favicon: './assets/favicon.png'
     },
-    plugins: [
+       plugins: [
       [
         'expo-build-properties',
         {
           android: {
-            compileSdkVersion: 36,
-            targetSdkVersion: 36,
-            buildToolsVersion: '36.0.0',
-            kotlinVersion: '1.9.24',
             enableProguardInReleaseBuilds: false
           }
         }
