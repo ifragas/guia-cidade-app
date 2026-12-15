@@ -29,6 +29,8 @@ import { obterCache } from '../services/cacheService';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
+const TIME_ZONE = 'America/Sao_Paulo';
+
 const DIAS_SEMANA_LABELS = [
   { id: 'segunda', label: 'Segunda-feira' },
   { id: 'terca', label: 'Terça-feira' },
@@ -39,9 +41,6 @@ const DIAS_SEMANA_LABELS = [
   { id: 'domingo', label: 'Domingo' },
 ];
 
-/**
- * Verifica valores booleanos que também podem chegar como string.
- */
 const valorVerdadeiro = (valor) => {
   return valor === true || (
     typeof valor === 'string' &&
@@ -49,9 +48,6 @@ const valorVerdadeiro = (valor) => {
   );
 };
 
-/**
- * Converte o campo horarios em objeto, caso venha como JSON.
- */
 const normalizarHorariosObjeto = (horarios) => {
   if (!horarios) return null;
 
@@ -76,18 +72,6 @@ const normalizarHorariosObjeto = (horarios) => {
   return resultado;
 };
 
-/**
- * Normaliza os intervalos de um dia.
- *
- * Formato novo:
- * [
- *   { abertura: '08:00', fecho: '11:30' },
- *   { abertura: '13:00', fecho: '18:00' }
- * ]
- *
- * Formato antigo:
- * { ativo: true, abertura: '08:00', fecho: '18:00' }
- */
 const normalizarIntervalosDoDia = (informacaoDia) => {
   if (!informacaoDia) return [];
 
@@ -117,6 +101,61 @@ const normalizarIntervalosDoDia = (informacaoDia) => {
       intervalo.fecho.trim() !== ''
     );
   });
+};
+
+const normalizarProgramacao = (programacao) => {
+  if (!programacao) return [];
+
+  let resultado = programacao;
+
+  if (typeof resultado === 'string') {
+    try {
+      resultado = JSON.parse(resultado);
+    } catch {
+      return [];
+    }
+  }
+
+  if (!Array.isArray(resultado)) return [];
+
+  return resultado
+    .filter((periodo) => periodo?.inicio && periodo?.fim)
+    .sort(
+      (a, b) =>
+        new Date(a.inicio).getTime() -
+        new Date(b.inicio).getTime()
+    );
+};
+
+const formatarDataProgramacao = (iso) => {
+  if (!iso) return '';
+
+  const data = new Date(iso);
+
+  if (Number.isNaN(data.getTime())) return '';
+
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: TIME_ZONE,
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  }).format(data);
+};
+
+const formatarHoraProgramacao = (iso) => {
+  if (!iso) return '';
+
+  const data = new Date(iso);
+
+  if (Number.isNaN(data.getTime())) return '';
+
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(data);
 };
 
 const formatarTelefoneBR = (numero) => {
@@ -200,7 +239,6 @@ export default function DetalhesScreen({ route, navigation }) {
           }
         }
 
-        // Tenta localizar primeiro no cache.
         let itemEncontrado = null;
 
         if (cidadeAtual?.slug) {
@@ -216,7 +254,6 @@ export default function DetalhesScreen({ route, navigation }) {
           }
         }
 
-        // Se não encontrou no cache, consulta a API.
         if (!itemEncontrado) {
           console.log(
             `🌐 [Detalhes] Cache não tem o item, buscando na API: ${id}`
@@ -238,7 +275,10 @@ export default function DetalhesScreen({ route, navigation }) {
             itemEncontrado.nome || itemEncontrado.titulo
           );
 
-          setItem((prev) => ({ ...prev, ...itemEncontrado }));
+          setItem((prev) => ({
+            ...prev,
+            ...itemEncontrado,
+          }));
         } else {
           console.warn('⚠️ [Detalhes] Item não encontrado:', id);
         }
@@ -262,6 +302,8 @@ export default function DetalhesScreen({ route, navigation }) {
     endereco,
     horario,
     recorrenciaDescricao,
+    recorrencia,
+    programacao,
     horarios,
     sempreAberto,
     whatsapp,
@@ -288,6 +330,16 @@ export default function DetalhesScreen({ route, navigation }) {
   const isServico = tipo?.toLowerCase() === 'servicos';
   const isEvento = tipo?.toLowerCase().includes('evento');
 
+  const programacaoNormalizada = useMemo(
+    () => normalizarProgramacao(programacao),
+    [programacao]
+  );
+
+  const possuiProgramacaoDiaria =
+    isEvento &&
+    (!recorrencia || recorrencia === 'nenhuma') &&
+    programacaoNormalizada.length > 0;
+
   const is24h =
     valorVerdadeiro(funcionamento24h) ||
     valorVerdadeiro(sempreAberto);
@@ -299,7 +351,6 @@ export default function DetalhesScreen({ route, navigation }) {
       horario.toLowerCase().includes('sempre')
     );
 
-  // Normaliza os horários recebidos do painel.
   const horariosNormalizados = useMemo(
     () => normalizarHorariosObjeto(horarios),
     [horarios]
@@ -308,7 +359,9 @@ export default function DetalhesScreen({ route, navigation }) {
   const hasHorariosObj =
     !!horariosNormalizados &&
     DIAS_SEMANA_LABELS.some((dia) =>
-      normalizarIntervalosDoDia(horariosNormalizados[dia.id]).length > 0
+      normalizarIntervalosDoDia(
+        horariosNormalizados[dia.id]
+      ).length > 0
     );
 
   let lat = latitude;
@@ -1046,7 +1099,67 @@ export default function DetalhesScreen({ route, navigation }) {
                 : t('schedule', 'Horário de Funcionamento')}
             </Text>
 
-            {ehSempreAberto ? (
+            {possuiProgramacaoDiaria ? (
+              <View style={styles.horariosListaContainer}>
+                {programacaoNormalizada.map((periodo, index) => (
+                  <View
+                    key={`programacao-${index}`}
+                    style={[
+                      styles.horarioRowItem,
+                      {
+                        backgroundColor:
+                          colors.cardBackground ||
+                          (isDark ? '#1e1e1e' : '#f8fafc'),
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        marginBottom: 6,
+                      }}
+                    >
+                      <Ionicons
+                        name="calendar-outline"
+                        size={16}
+                        color="#0ea5e9"
+                        style={{ marginRight: 8 }}
+                      />
+
+                      <Text
+                        style={[
+                          styles.horarioDiaLabel,
+                          {
+                            color: colors.textPrimary,
+                            textTransform: 'capitalize',
+                            flex: 1,
+                          },
+                        ]}
+                      >
+                        {formatarDataProgramacao(periodo.inicio)}
+                      </Text>
+                    </View>
+
+                    <View style={styles.intervaloItem}>
+                      <Ionicons
+                        name="time-outline"
+                        size={15}
+                        color="#10b981"
+                      />
+
+                      <Text style={styles.horarioHorasText}>
+                        {formatarHoraProgramacao(periodo.inicio)}
+                        {' às '}
+                        {formatarHoraProgramacao(periodo.fim)}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : ehSempreAberto ? (
               <View
                 style={[
                   styles.sempreAbertoBox,
@@ -1115,9 +1228,7 @@ export default function DetalhesScreen({ route, navigation }) {
                                 color="#10b981"
                               />
 
-                              <Text
-                                style={styles.horarioHorasText}
-                              >
+                              <Text style={styles.horarioHorasText}>
                                 {intervalo.abertura} às {intervalo.fecho}
                               </Text>
                             </View>
@@ -1327,6 +1438,7 @@ export default function DetalhesScreen({ route, navigation }) {
                       size={18}
                       color="#fff"
                     />
+
                     <Text style={styles.btnRedeText}>
                       Instagram
                     </Text>
@@ -1349,6 +1461,7 @@ export default function DetalhesScreen({ route, navigation }) {
                       size={18}
                       color="#fff"
                     />
+
                     <Text style={styles.btnRedeText}>
                       Facebook
                     </Text>
@@ -1371,6 +1484,7 @@ export default function DetalhesScreen({ route, navigation }) {
                       size={18}
                       color="#fff"
                     />
+
                     <Text style={styles.btnRedeText}>
                       TikTok
                     </Text>

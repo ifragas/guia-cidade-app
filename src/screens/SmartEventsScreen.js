@@ -25,6 +25,8 @@ import OfflineBanner from '../components/OfflineBanner';
 
 const FUNDO_URI = require('../../assets/fundo-selecao.jpg');
 
+const TIME_ZONE = 'America/Sao_Paulo';
+
 const IMAGEM_EVENTO_PADRAO =
   'https://images.unsplash.com/photo-1492684223066-81342ee5ff30';
 
@@ -211,51 +213,128 @@ export default function SmartEventsScreen({ navigation }) {
     );
   }, [eventosFiltrados]);
 
-  const formatarDataHora = (dataInicio, dataFim) => {
+  // FORMATAÇÃO DA DATA NO FUSO HORÁRIO DE SÃO PAULO
+  const formatarData = (data) => {
+    const dia = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: TIME_ZONE,
+      day: 'numeric',
+    }).format(data);
+
+    const mes = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: TIME_ZONE,
+      month: 'long',
+    }).format(data);
+
+    const ano = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: TIME_ZONE,
+      year: 'numeric',
+    }).format(data);
+
+    return {
+      dia,
+      mes,
+      ano,
+    };
+  };
+
+  // FORMATAÇÃO DO HORÁRIO
+  const formatarHora = (data) => {
+    return new Intl.DateTimeFormat('pt-BR', {
+      timeZone: TIME_ZONE,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(data);
+  };
+
+  // FORMATA A DATA COMPLETA DO EVENTO, CONSIDERANDO SUA PROGRAMAÇÃO
+  const formatarDataHora = (evento) => {
+    let programacao = evento?.programacao;
+
+    if (typeof programacao === 'string') {
+      try {
+        programacao = JSON.parse(programacao);
+      } catch (error) {
+        programacao = [];
+      }
+    }
+
+    const periodos = Array.isArray(programacao)
+      ? programacao
+          .filter((periodo) => {
+            return (
+              periodo?.inicio &&
+              periodo?.fim &&
+              !Number.isNaN(new Date(periodo.inicio).getTime()) &&
+              !Number.isNaN(new Date(periodo.fim).getTime())
+            );
+          })
+          .sort(
+            (a, b) =>
+              new Date(a.inicio).getTime() -
+              new Date(b.inicio).getTime()
+          )
+      : [];
+
+    const dataInicio =
+      periodos.length > 0
+        ? periodos[0].inicio
+        : evento?.dataInicio;
+
+    const dataFim =
+      periodos.length > 0
+        ? periodos[periodos.length - 1].fim
+        : evento?.dataFim;
+
     const inicio = new Date(dataInicio);
+    const fim = dataFim ? new Date(dataFim) : null;
 
     if (Number.isNaN(inicio.getTime())) {
       return 'Data a confirmar';
     }
 
-    const fim = dataFim ? new Date(dataFim) : null;
+    const dataInicial = formatarData(inicio);
 
-    const dia = inicio
-      .getDate()
-      .toString()
-      .padStart(2, '0');
-
-    const mes = inicio
-      .toLocaleDateString('pt-BR', { month: 'short' })
-      .replace('.', '');
-
-    const hora = inicio
-      .getHours()
-      .toString()
-      .padStart(2, '0');
-
-    const minuto = inicio
-      .getMinutes()
-      .toString()
-      .padStart(2, '0');
-
-    let texto = `${dia} ${mes} • ${hora}:${minuto}`;
+    let textoData = `${dataInicial.dia} de ${dataInicial.mes}`;
 
     if (fim && !Number.isNaN(fim.getTime())) {
-      const horaFim = fim
-        .getHours()
-        .toString()
-        .padStart(2, '0');
+      const dataFinal = formatarData(fim);
 
-      const minutoFim = fim
-        .getMinutes()
-        .toString()
-        .padStart(2, '0');
+      const mesmoDia =
+        dataInicial.dia === dataFinal.dia &&
+        dataInicial.mes === dataFinal.mes &&
+        dataInicial.ano === dataFinal.ano;
 
-      texto += ` às ${horaFim}:${minutoFim}`;
+      const mesmoMesEAno =
+        dataInicial.mes === dataFinal.mes &&
+        dataInicial.ano === dataFinal.ano;
+
+      const mesmoAno =
+        dataInicial.ano === dataFinal.ano;
+
+      if (!mesmoDia) {
+        if (mesmoMesEAno) {
+          textoData =
+            `${dataInicial.dia} a ${dataFinal.dia} de ${dataFinal.mes}`;
+        } else if (mesmoAno) {
+          textoData =
+            `${dataInicial.dia} de ${dataInicial.mes} a ${dataFinal.dia} de ${dataFinal.mes}`;
+        } else {
+          textoData =
+            `${dataInicial.dia} de ${dataInicial.mes} de ${dataInicial.ano} a ${dataFinal.dia} de ${dataFinal.mes} de ${dataFinal.ano}`;
+        }
+      }
     }
 
-    return texto;
+    const horaInicio = formatarHora(inicio);
+
+    if (fim && !Number.isNaN(fim.getTime())) {
+      const horaFim = formatarHora(fim);
+
+      return `${textoData} · ${horaInicio} às ${horaFim}`;
+    }
+
+    return `${textoData} · ${horaInicio}`;
   };
 
   const getStatusBadge = (dataInicio, dataFim) => {
@@ -311,6 +390,7 @@ export default function SmartEventsScreen({ navigation }) {
       longitude: parseFloat(evento.longitude),
       dataInicio: evento.dataInicio,
       dataFim: evento.dataFim,
+      programacao: evento.programacao,
       gratuito: evento.gratuito,
       preco: evento.preco,
     });
@@ -386,10 +466,7 @@ export default function SmartEventsScreen({ navigation }) {
                       style={styles.vitrineDate}
                       numberOfLines={1}
                     >
-                      {formatarDataHora(
-                        evento.dataInicio,
-                        evento.dataFim
-                      )}
+                      {formatarDataHora(evento)}
                     </Text>
                   </View>
 
@@ -453,10 +530,7 @@ export default function SmartEventsScreen({ navigation }) {
               style={styles.eventDate}
               numberOfLines={1}
             >
-              {formatarDataHora(
-                item.dataInicio,
-                item.dataFim
-              )}
+              {formatarDataHora(item)}
             </Text>
           </View>
 
