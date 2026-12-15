@@ -8,10 +8,11 @@ export default function CustomSmartTabBar({ state, descriptors, navigation }) {
 
   // 🚨 As chaves aqui DEVEM ser idênticas aos 'name' dos Tab.Screen no App.js
   const tabConfig = {
-    SmartHome: { label: 'Início', iconActive: 'map', iconInactive: 'map-outline' },
-    SmartList: { label: 'Explorar', iconActive: 'list', iconInactive: 'list-outline' },
-    AI: { label: 'Guia IA', iconActive: 'sparkles', iconInactive: 'sparkles-outline' },
-  };
+  SmartHome: { label: 'Início', iconActive: 'map', iconInactive: 'map-outline' },
+  SmartList: { label: 'Explorar', iconActive: 'list', iconInactive: 'list-outline' },
+  SmartEvents: { label: 'Eventos', iconActive: 'calendar', iconInactive: 'calendar-outline' },
+  AI: { label: 'Guia IA', iconActive: 'sparkles', iconInactive: 'sparkles-outline' },
+};
 
   return (
     <View style={[styles.tabBarContainer, { paddingBottom: insets.bottom + 8 }]}>

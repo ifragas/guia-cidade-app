@@ -16,6 +16,7 @@ import CitySplashScreen from './src/screens/CitySplashScreen';
 import SmartHomeScreen from './src/screens/SmartHomeScreen';
 import SmartListScreen from './src/screens/SmartListScreen';
 import AIScreen from './src/screens/AIScreen';
+import SmartEventsScreen from './src/screens/SmartEventsScreen';
 
 // Components & Context
 import CustomSmartTabBar from './src/components/CustomSmartTabBar';
@@ -66,7 +67,7 @@ function SmartNavigator() {
     >
       <Tab.Screen name="SmartHome" component={SmartHomeScreen} options={{ title: 'Mapa' }} />
       <Tab.Screen name="SmartList" component={SmartListScreen} options={{ title: 'Explorar' }} />
-      {/* 🚨 CORREÇÃO AQUI: Trocado de Favoritos para AI */}
+      <Tab.Screen name="SmartEvents" component={SmartEventsScreen} options={{ title: 'Eventos' }} />
       <Tab.Screen name="AI" component={AIScreen} options={{ title: 'Guia IA' }} />
     </Tab.Navigator>
   );
