@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
@@ -22,6 +21,7 @@ import { useCity } from '../context/CityContext';
 import api from '../services/api';
 import useConnectivity from '../hooks/useConnectivity';
 import OfflineBanner from '../components/OfflineBanner';
+import GlassSurface from '../components/GlassSurface';
 
 const FUNDO_URI = require('../../assets/fundo-selecao.jpg');
 
@@ -111,7 +111,6 @@ export default function SmartEventsScreen({ navigation }) {
     setRefreshing(false);
   };
 
-  // FILTRAGEM POR DATA
   const eventosFiltrados = useMemo(() => {
     const agora = new Date();
 
@@ -195,7 +194,6 @@ export default function SmartEventsScreen({ navigation }) {
     });
   }, [eventos, filtroAtivo]);
 
-  // EVENTOS EM DESTAQUE
   const eventosDestaque = useMemo(() => {
     return eventosFiltrados
       .filter(eventoEstaEmDestaque)
@@ -205,7 +203,6 @@ export default function SmartEventsScreen({ navigation }) {
       );
   }, [eventosFiltrados]);
 
-  // TODOS OS EVENTOS, INCLUINDO OS DESTAQUES
   const todosEventos = useMemo(() => {
     return [...eventosFiltrados].sort(
       (a, b) =>
@@ -213,62 +210,20 @@ export default function SmartEventsScreen({ navigation }) {
     );
   }, [eventosFiltrados]);
 
-  // FORMATAÇÃO DA DATA NO FUSO HORÁRIO DE SÃO PAULO
-  const formatarData = (data) => {
-    const dia = new Intl.DateTimeFormat('pt-BR', {
-      timeZone: TIME_ZONE,
-      day: 'numeric',
-    }).format(data);
-
-    const mes = new Intl.DateTimeFormat('pt-BR', {
-      timeZone: TIME_ZONE,
-      month: 'long',
-    }).format(data);
-
-    const ano = new Intl.DateTimeFormat('pt-BR', {
-      timeZone: TIME_ZONE,
-      year: 'numeric',
-    }).format(data);
-
-    return {
-      dia,
-      mes,
-      ano,
-    };
-  };
-
-  // FORMATAÇÃO DO HORÁRIO
-  const formatarHora = (data) => {
-    return new Intl.DateTimeFormat('pt-BR', {
-      timeZone: TIME_ZONE,
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(data);
-  };
-
-  // FORMATA A DATA COMPLETA DO EVENTO, CONSIDERANDO SUA PROGRAMAÇÃO
   const formatarDataHora = (evento) => {
     let programacao = evento?.programacao;
 
     if (typeof programacao === 'string') {
       try {
         programacao = JSON.parse(programacao);
-      } catch (error) {
+      } catch {
         programacao = [];
       }
     }
 
     const periodos = Array.isArray(programacao)
       ? programacao
-          .filter((periodo) => {
-            return (
-              periodo?.inicio &&
-              periodo?.fim &&
-              !Number.isNaN(new Date(periodo.inicio).getTime()) &&
-              !Number.isNaN(new Date(periodo.fim).getTime())
-            );
-          })
+          .filter((periodo) => periodo?.inicio && periodo?.fim)
           .sort(
             (a, b) =>
               new Date(a.inicio).getTime() -
@@ -292,6 +247,33 @@ export default function SmartEventsScreen({ navigation }) {
     if (Number.isNaN(inicio.getTime())) {
       return 'Data a confirmar';
     }
+
+    const formatarData = (data) => {
+      const partes = new Intl.DateTimeFormat('pt-BR', {
+        timeZone: TIME_ZONE,
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }).formatToParts(data);
+
+      const obterParte = (tipo) =>
+        partes.find((parte) => parte.type === tipo)?.value;
+
+      return {
+        dia: obterParte('day'),
+        mes: obterParte('month'),
+        ano: obterParte('year'),
+      };
+    };
+
+    const formatarHora = (data) => {
+      return new Intl.DateTimeFormat('pt-BR', {
+        timeZone: TIME_ZONE,
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(data);
+    };
 
     const dataInicial = formatarData(inicio);
 
@@ -396,16 +378,15 @@ export default function SmartEventsScreen({ navigation }) {
     });
   };
 
-  // SEÇÃO COMPACTA DE DESTAQUES
   const renderVitrine = () => {
     if (eventosDestaque.length === 0) return null;
 
     return (
       <View style={styles.vitrineSection}>
         <View style={styles.sectionHeader}>
-          <View style={styles.sectionIcon}>
+          <GlassSurface style={styles.sectionIcon} intensity={25} borderRadius={10}>
             <Ionicons name="star" size={16} color="#FF9800" />
-          </View>
+          </GlassSurface>
 
           <View style={styles.sectionHeaderText}>
             <Text style={styles.sectionTitle}>
@@ -436,53 +417,58 @@ export default function SmartEventsScreen({ navigation }) {
             return (
               <TouchableOpacity
                 key={`destaque-${evento.id ?? evento._id ?? index}`}
-                style={styles.vitrineCard}
-                onPress={() => abrirDetalhes(evento)}
                 activeOpacity={0.85}
+                onPress={() => abrirDetalhes(evento)}
               >
-                <Image
-                  source={{ uri: obterImagemEvento(evento) }}
-                  style={styles.vitrineImage}
-                  contentFit="cover"
-                  transition={200}
-                />
+                <GlassSurface
+                  style={styles.vitrineCard}
+                  intensity={18}
+                  borderRadius={15}
+                >
+                  <Image
+                    source={{ uri: obterImagemEvento(evento) }}
+                    style={styles.vitrineImage}
+                    contentFit="cover"
+                    transition={200}
+                  />
 
-                <View style={styles.vitrineInfo}>
-                  <Text
-                    style={styles.vitrineTitle}
-                    numberOfLines={2}
-                  >
-                    {evento.nome || evento.titulo}
-                  </Text>
-
-                  <View style={styles.vitrineDateRow}>
-                    <Ionicons
-                      name="calendar-outline"
-                      size={12}
-                      color="#FFB547"
-                    />
-
+                  <View style={styles.vitrineInfo}>
                     <Text
-                      style={styles.vitrineDate}
-                      numberOfLines={1}
+                      style={styles.vitrineTitle}
+                      numberOfLines={2}
                     >
-                      {formatarDataHora(evento)}
+                      {evento.nome || evento.titulo}
                     </Text>
-                  </View>
 
-                  {status && (
-                    <View
-                      style={[
-                        styles.vitrineStatus,
-                        { backgroundColor: status.color },
-                      ]}
-                    >
-                      <Text style={styles.vitrineStatusText}>
-                        {status.label}
+                    <View style={styles.vitrineDateRow}>
+                      <Ionicons
+                        name="calendar-outline"
+                        size={12}
+                        color="#FFB547"
+                      />
+
+                      <Text
+                        style={styles.vitrineDate}
+                        numberOfLines={1}
+                      >
+                        {formatarDataHora(evento)}
                       </Text>
                     </View>
-                  )}
-                </View>
+
+                    {status && (
+                      <View
+                        style={[
+                          styles.vitrineStatus,
+                          { backgroundColor: status.color },
+                        ]}
+                      >
+                        <Text style={styles.vitrineStatusText}>
+                          {status.label}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                </GlassSurface>
               </TouchableOpacity>
             );
           })}
@@ -491,7 +477,6 @@ export default function SmartEventsScreen({ navigation }) {
     );
   };
 
-  // CARD DA LISTA GERAL
   const renderEvento = ({ item }) => {
     const status = getStatusBadge(
       item.dataInicio,
@@ -500,89 +485,89 @@ export default function SmartEventsScreen({ navigation }) {
 
     return (
       <TouchableOpacity
-        style={styles.eventCard}
-        onPress={() => abrirDetalhes(item)}
         activeOpacity={0.85}
+        onPress={() => abrirDetalhes(item)}
       >
-        <Image
-          source={{ uri: obterImagemEvento(item) }}
-          style={styles.eventImage}
-          contentFit="cover"
-          transition={200}
-        />
+        <GlassSurface style={styles.eventCard} intensity={18} borderRadius={17}>
+          <Image
+            source={{ uri: obterImagemEvento(item) }}
+            style={styles.eventImage}
+            contentFit="cover"
+            transition={200}
+          />
 
-        <View style={styles.eventContent}>
-          <Text
-            style={styles.eventTitle}
-            numberOfLines={2}
-          >
-            {item.nome || item.titulo}
-          </Text>
-
-          <View style={styles.eventDateRow}>
-            <Ionicons
-              name="calendar-outline"
-              size={13}
-              color="#FFB547"
-            />
-
+          <View style={styles.eventContent}>
             <Text
-              style={styles.eventDate}
-              numberOfLines={1}
+              style={styles.eventTitle}
+              numberOfLines={2}
             >
-              {formatarDataHora(item)}
+              {item.nome || item.titulo}
             </Text>
-          </View>
 
-          {item.endereco && (
-            <View style={styles.eventLocationRow}>
+            <View style={styles.eventDateRow}>
               <Ionicons
-                name="location-outline"
-                size={12}
-                color="#AFC9EA"
+                name="calendar-outline"
+                size={13}
+                color="#FFB547"
               />
 
               <Text
-                style={styles.eventLocation}
+                style={styles.eventDate}
                 numberOfLines={1}
               >
-                {item.endereco}
+                {formatarDataHora(item)}
+              </Text>
+            </View>
+
+            {item.endereco && (
+              <View style={styles.eventLocationRow}>
+                <Ionicons
+                  name="location-outline"
+                  size={12}
+                  color="#AFC9EA"
+                />
+
+                <Text
+                  style={styles.eventLocation}
+                  numberOfLines={1}
+                >
+                  {item.endereco}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {status && (
+            <View
+              style={[
+                styles.eventStatusBadge,
+                { backgroundColor: status.color },
+              ]}
+            >
+              <Ionicons
+                name={status.icon}
+                size={9}
+                color="#FFFFFF"
+              />
+
+              <Text style={styles.eventStatusText}>
+                {status.label}
               </Text>
             </View>
           )}
-        </View>
 
-        {status && (
-          <View
-            style={[
-              styles.eventStatusBadge,
-              { backgroundColor: status.color },
-            ]}
-          >
+          <View style={styles.chevronContainer}>
             <Ionicons
-              name={status.icon}
-              size={9}
+              name="chevron-forward"
+              size={17}
               color="#FFFFFF"
             />
-
-            <Text style={styles.eventStatusText}>
-              {status.label}
-            </Text>
           </View>
-        )}
-
-        <View style={styles.chevronContainer}>
-          <Ionicons
-            name="chevron-forward"
-            size={17}
-            color="#FFFFFF"
-          />
-        </View>
+        </GlassSurface>
       </TouchableOpacity>
     );
   };
 
-  // CABEÇALHO DA LISTA
   const renderListaHeader = () => (
     <View>
       {renderVitrine()}
@@ -601,13 +586,13 @@ export default function SmartEventsScreen({ navigation }) {
           </Text>
         </View>
 
-        <View style={styles.allEventsIcon}>
+        <GlassSurface style={styles.allEventsIcon} intensity={25} borderRadius={11}>
           <Ionicons
             name="calendar-outline"
             size={18}
             color="#FFB547"
           />
-        </View>
+        </GlassSurface>
       </View>
     </View>
   );
@@ -639,33 +624,49 @@ export default function SmartEventsScreen({ navigation }) {
       />
 
       <SafeAreaView style={styles.safeArea}>
-        {/* MARCA SMARTTURISMO */}
-        <View style={styles.brandHeader}>
-          <View style={styles.brandName}>
-            <Text style={styles.brandSmart}>SMART</Text>
-            <Text style={styles.brandTurismo}>TURISMO</Text>
+        {/* CABEÇALHO PADRONIZADO */}
+        <View style={styles.topBar}>
+          <View style={styles.topBarBrand}>
+            <View style={styles.brandIndicator} />
+
+            <Text style={styles.topBarLabel}>
+              SMART<Text style={styles.topBarLabelHighlight}>TURISMO</Text>
+            </Text>
           </View>
 
-          <View style={styles.brandIcon}>
-            <Ionicons
-              name="calendar"
-              size={20}
-              color="#FFFFFF"
-            />
-          </View>
+          <GlassSurface style={styles.iconButton} intensity={20} borderRadius={15}>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              style={StyleSheet.absoluteFill}
+            >
+              <Ionicons
+                name="calendar"
+                size={20}
+                color="#FFFFFF"
+                style={{ position: 'absolute', top: '50%', left: '50%', marginTop: -10, marginLeft: -10 }}
+              />
+            </TouchableOpacity>
+          </GlassSurface>
         </View>
 
-        {/* TÍTULO DA PÁGINA */}
-        <View style={styles.pageHeader}>
-          <Text style={styles.eyebrow}>
-            DESCUBRA OS EVENTOS
+        {/* TÍTULO PADRONIZADO */}
+        <View style={styles.headingContainer}>
+          <View style={styles.headingEyebrow}>
+            <View style={styles.headingLine} />
+
+            <Text style={styles.headingEyebrowText}>
+              DESCUBRA OS EVENTOS
+            </Text>
+          </View>
+
+          <Text style={styles.title}>
+            Eventos em{' '}
+            <Text style={styles.titleHighlight}>
+              {cidadeAtual?.nome}
+            </Text>
           </Text>
 
-          <Text style={styles.pageTitle}>
-            Eventos em {cidadeAtual?.nome}
-          </Text>
-
-          <Text style={styles.pageSubtitle}>
+          <Text style={styles.headingDescription}>
             {eventosFiltrados.length}{' '}
             {eventosFiltrados.length === 1
               ? 'evento encontrado'
@@ -687,28 +688,35 @@ export default function SmartEventsScreen({ navigation }) {
             return (
               <TouchableOpacity
                 key={filtro.id}
-                style={[
-                  styles.filterChip,
-                  isActive && styles.filterChipActive,
-                ]}
-                onPress={() => setFiltroAtivo(filtro.id)}
                 activeOpacity={0.8}
+                onPress={() => setFiltroAtivo(filtro.id)}
               >
-                <Ionicons
-                  name={filtro.icon}
-                  size={15}
-                  color={isActive ? '#0B2D6B' : '#DCE9F8'}
-                  style={{ marginRight: 6 }}
-                />
-
-                <Text
+                <GlassSurface
                   style={[
-                    styles.filterText,
-                    isActive && styles.filterTextActive,
+                    styles.filterChip,
+                    isActive && styles.filterChipActive,
                   ]}
+                  intensity={isActive ? 30 : 15}
+                  borderRadius={22}
+                  backgroundColor={isActive ? '#FF9800' : undefined}
+                  borderColor={isActive ? '#FFB547' : undefined}
                 >
-                  {filtro.label}
-                </Text>
+                  <Ionicons
+                    name={filtro.icon}
+                    size={15}
+                    color={isActive ? '#0B2D6B' : '#DCE9F8'}
+                    style={{ marginRight: 6 }}
+                  />
+
+                  <Text
+                    style={[
+                      styles.filterText,
+                      isActive && styles.filterTextActive,
+                    ]}
+                  >
+                    {filtro.label}
+                  </Text>
+                </GlassSurface>
               </TouchableOpacity>
             );
           })}
@@ -748,13 +756,13 @@ export default function SmartEventsScreen({ navigation }) {
             }
             ListEmptyComponent={
               <View style={styles.emptyState}>
-                <View style={styles.emptyIconContainer}>
+                <GlassSurface style={styles.emptyIconContainer} intensity={20} borderRadius={23}>
                   <Ionicons
                     name="calendar-outline"
                     size={35}
                     color="#FFB547"
                   />
-                </View>
+                </GlassSurface>
 
                 <Text style={styles.emptyTitle}>
                   Nenhum evento encontrado
@@ -807,74 +815,96 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
 
-  // MARCA
-  brandHeader: {
-    paddingTop: 7,
-    paddingBottom: 13,
+  // CABEÇALHO PADRONIZADO
+  topBar: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 2,
+    paddingBottom: 2,
+    minHeight: 43,
   },
 
-  brandName: {
+  topBarBrand: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
 
-  brandSmart: {
-    fontSize: 19,
-    fontWeight: '900',
+  brandIndicator: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#4CAF50',
+  },
+
+  topBarLabel: {
     color: '#FFFFFF',
-    letterSpacing: 0.8,
+    fontSize: 13,
+    fontWeight: '900',
+    letterSpacing: 1.2,
   },
 
-  brandTurismo: {
-    fontSize: 19,
-    fontWeight: '900',
+  topBarLabelHighlight: {
     color: '#4CAF50',
-    letterSpacing: 0.8,
   },
 
-  brandIcon: {
-    width: 37,
-    height: 37,
-    borderRadius: 13,
-    alignItems: 'center',
+  iconButton: {
+    width: 42,
+    height: 42,
     justifyContent: 'center',
-    backgroundColor: 'rgba(232, 238, 246, 0.13)',
-    borderWidth: 1,
-    borderColor: 'rgba(232, 238, 246, 0.25)',
+    alignItems: 'center',
   },
 
-  // CABEÇALHO
-  pageHeader: {
-    paddingTop: 3,
-    paddingBottom: 13,
+  // TÍTULO PADRONIZADO
+  headingContainer: {
+    marginTop: 5,
+    marginBottom: 15,
   },
 
-  eyebrow: {
-    color: '#FF9800',
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 1.6,
-    marginBottom: 5,
+  headingEyebrow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
+    gap: 9,
   },
 
-  pageTitle: {
-    fontSize: 25,
+  headingLine: {
+    width: 23,
+    height: 3,
+    borderRadius: 3,
+    backgroundColor: '#FF9800',
+  },
+
+  headingEyebrowText: {
+    fontSize: 10,
     fontWeight: '800',
+    letterSpacing: 2,
+    color: '#FFB547',
+  },
+
+  title: {
+    fontSize: 27,
+    fontWeight: '900',
     color: '#FFFFFF',
-    letterSpacing: -0.6,
-    textShadowColor: 'rgba(0,0,0,0.3)',
+    letterSpacing: -0.8,
+    lineHeight: 34,
+    textShadowColor: 'rgba(0,0,0,0.25)',
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 5,
   },
 
-  pageSubtitle: {
+  titleHighlight: {
+    color: '#FFFFFF',
+  },
+
+  headingDescription: {
     fontSize: 12,
-    color: '#DCE9F8',
-    marginTop: 5,
+    color: '#D2E1F2',
+    marginTop: 4,
+    lineHeight: 17,
     fontWeight: '500',
+    maxWidth: 290,
   },
 
   // FILTROS
@@ -897,21 +927,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 13,
     paddingVertical: 9,
-    borderRadius: 22,
-    backgroundColor: 'rgba(232, 238, 246, 0.13)',
-    borderWidth: 1,
-    borderColor: 'rgba(232, 238, 246, 0.28)',
     flexShrink: 0,
   },
 
   filterChipActive: {
     backgroundColor: '#FF9800',
     borderColor: '#FFB547',
-    shadowColor: '#FF9800',
-    shadowOpacity: 0.25,
-    shadowRadius: 7,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
   },
 
   filterText: {
@@ -959,10 +980,6 @@ const styles = StyleSheet.create({
   sectionIcon: {
     width: 32,
     height: 32,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255, 152, 0, 0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 152, 0, 0.35)',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 9,
@@ -1004,11 +1021,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 8,
-    borderRadius: 15,
+    paddingTop: 6,
+    paddingBottom: 6,
     overflow: 'hidden',
-    backgroundColor: 'rgba(232, 238, 246, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 152, 0, 0.38)',
   },
 
   vitrineImage: {
@@ -1085,12 +1100,8 @@ const styles = StyleSheet.create({
   allEventsIcon: {
     width: 33,
     height: 33,
-    borderRadius: 11,
-    backgroundColor: 'rgba(255, 152, 0, 0.13)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 152, 0, 0.30)',
-    alignItems: 'center',
     justifyContent: 'center',
+    alignItems: 'center',
   },
 
   // CARDS DA LISTA
@@ -1098,27 +1109,17 @@ const styles = StyleSheet.create({
     height: 94,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(232, 238, 246, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(232, 238, 246, 0.30)',
-    borderRadius: 17,
     paddingHorizontal: 9,
-    marginBottom: 10,
+    paddingTop: 8,
+    paddingBottom: 8,
     position: 'relative',
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.17,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
   },
 
   eventImage: {
     width: 72,
     height: 72,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(232, 238, 246, 0.35)',
     backgroundColor: 'rgba(255,255,255,0.12)',
   },
 
@@ -1167,7 +1168,7 @@ const styles = StyleSheet.create({
 
   eventStatusBadge: {
     position: 'absolute',
-    top: 5,
+    top: 8,
     right: 33,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1193,9 +1194,7 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: 'rgba(232, 238, 246, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(232, 238, 246, 0.20)',
+    backgroundColor: 'rgba(232, 238, 246, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1210,10 +1209,6 @@ const styles = StyleSheet.create({
   emptyIconContainer: {
     width: 70,
     height: 70,
-    borderRadius: 23,
-    backgroundColor: 'rgba(232, 238, 246, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(232, 238, 246, 0.25)',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 15,

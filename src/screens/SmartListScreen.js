@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
@@ -24,6 +23,7 @@ import api from '../services/api';
 import SkeletonOverlay from '../components/SkeletonOverlay';
 import useConnectivity from '../hooks/useConnectivity';
 import OfflineBanner from '../components/OfflineBanner';
+import GlassSurface from '../components/GlassSurface'; // ✅ ADICIONADO
 
 const FUNDO_URI = require('../../assets/fundo-selecao.jpg');
 
@@ -309,27 +309,25 @@ export default function SmartListScreen({ navigation }) {
     }
   }, [cidadeAtual]);
 
-  
-const listaFiltrada = useMemo(() => {
-  const q = searchQuery.toLowerCase().trim();
+  const listaFiltrada = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
 
-  return data.filter((item) => {
-    const matchCat =
-      filtroAtivo === 'todos' ||
-      item.categoriaKey === filtroAtivo;
+    return data.filter((item) => {
+      const matchCat =
+        filtroAtivo === 'todos' ||
+        item.categoriaKey === filtroAtivo;
 
-    const nome = (item.nome || '').toLowerCase();
-    const titulo = (item.titulo || '').toLowerCase();
+      const nome = (item.nome || '').toLowerCase();
+      const titulo = (item.titulo || '').toLowerCase();
 
-    const matchSearch =
-      !q ||
-      nome.includes(q) ||
-      titulo.includes(q);
+      const matchSearch =
+        !q ||
+        nome.includes(q) ||
+        titulo.includes(q);
 
-    return matchCat && matchSearch;
-  });
-}, [data, filtroAtivo, searchQuery]);
-  
+      return matchCat && matchSearch;
+    });
+  }, [data, filtroAtivo, searchQuery]);
 
   const formatarDistancia = (dist) => {
     if (dist == null) return null;
@@ -384,94 +382,95 @@ const listaFiltrada = useMemo(() => {
 
     return (
       <TouchableOpacity
-        style={styles.card}
-        onPress={() => abrirDetalhes(item)}
         activeOpacity={0.88}
+        onPress={() => abrirDetalhes(item)}
       >
-        <View style={styles.cardImageContainer}>
-          <Image
-            source={{
-              uri:
-                imgUri ||
-                'https://images.unsplash.com/photo-1432821596592-e2c18b78144f',
-            }}
-            style={styles.cardImage}
-            contentFit="cover"
-            transition={250}
-          />
-
-          <LinearGradient
-            colors={[
-              'rgba(7, 27, 66, 0.02)',
-              'rgba(7, 27, 66, 0.18)',
-            ]}
-            style={styles.imageOverlay}
-            pointerEvents="none"
-          />
-        </View>
-
-        <View style={styles.cardContent}>
-          <View style={styles.cardCategoryRow}>
-            <View
-              style={[
-                styles.categoryDot,
-                { backgroundColor: cor },
-              ]}
+        <GlassSurface style={styles.card} intensity={18} borderRadius={19}>
+          <View style={styles.cardImageContainer}>
+            <Image
+              source={{
+                uri:
+                  imgUri ||
+                  'https://images.unsplash.com/photo-1432821596592-e2c18b78144f',
+              }}
+              style={styles.cardImage}
+              contentFit="cover"
+              transition={250}
             />
 
-            <Text style={styles.cardCategory}>
-              {label}
-            </Text>
+            <LinearGradient
+              colors={[
+                'rgba(7, 27, 66, 0.02)',
+                'rgba(7, 27, 66, 0.18)',
+              ]}
+              style={styles.imageOverlay}
+              pointerEvents="none"
+            />
           </View>
 
-          <Text
-            style={styles.cardTitle}
-            numberOfLines={2}
-          >
-            {item.nome || item.titulo || 'Local'}
-          </Text>
+          <View style={styles.cardContent}>
+            <View style={styles.cardCategoryRow}>
+              <View
+                style={[
+                  styles.categoryDot,
+                  { backgroundColor: cor },
+                ]}
+              />
 
-          <View style={styles.cardSubtitleRow}>
-            {dist ? (
-              <>
-                <Ionicons
-                  name="navigate-outline"
-                  size={13}
-                  color="#C2D7F0"
-                />
-
-                <Text style={styles.cardSubtitle}>
-                  {dist}
-                </Text>
-              </>
-            ) : (
-              <Text style={styles.cardSubtitle}>
-                Conheça este local
+              <Text style={styles.cardCategory}>
+                {label}
               </Text>
-            )}
+            </View>
+
+            <Text
+              style={styles.cardTitle}
+              numberOfLines={2}
+            >
+              {item.nome || item.titulo || 'Local'}
+            </Text>
+
+            <View style={styles.cardSubtitleRow}>
+              {dist ? (
+                <>
+                  <Ionicons
+                    name="navigate-outline"
+                    size={13}
+                    color="#C2D7F0"
+                  />
+
+                  <Text style={styles.cardSubtitle}>
+                    {dist}
+                  </Text>
+                </>
+              ) : (
+                <Text style={styles.cardSubtitle}>
+                  Conheça este local
+                </Text>
+              )}
+            </View>
           </View>
-        </View>
 
-        <View style={styles.cardAction}>
-          <Ionicons
-            name="chevron-forward"
-            size={19}
-            color="#FFFFFF"
-          />
-        </View>
+          <View style={styles.cardAction}>
+            <Ionicons
+              name="chevron-forward"
+              size={19}
+              color="#FFFFFF"
+            />
+          </View>
 
-        <View
-          style={[
-            styles.categoryBadge,
-            { backgroundColor: cor },
-          ]}
-        >
-          <Ionicons
-            name={icone}
-            size={16}
-            color="#FFFFFF"
-          />
-        </View>
+          <View
+            style={[
+              styles.categoryBadge,
+              { backgroundColor: cor },
+            ]}
+          >
+            <Ionicons
+              name={icone}
+              size={16}
+              color="#FFFFFF"
+            />
+          </View>
+        </GlassSurface>
       </TouchableOpacity>
     );
   };
@@ -510,7 +509,7 @@ const listaFiltrada = useMemo(() => {
       />
 
       <SafeAreaView style={styles.safeArea}>
-        {/* CABEÇALHO SEM LOGO */}
+        {/* CABEÇALHO */}
         <View style={styles.topBar}>
           <View style={styles.topBarBrand}>
             <View style={styles.brandIndicator} />
@@ -520,17 +519,20 @@ const listaFiltrada = useMemo(() => {
             </Text>
           </View>
 
-          <TouchableOpacity
-            style={styles.iconButton}
-            onPress={() => navigation.navigate('SmartHome')}
-            activeOpacity={0.75}
-          >
-            <Ionicons
-              name="map-outline"
-              size={23}
-              color="#FFFFFF"
-            />
-          </TouchableOpacity>
+          <GlassSurface style={styles.iconButton} intensity={20} borderRadius={15}>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('SmartHome')}
+              activeOpacity={0.75}
+              style={StyleSheet.absoluteFill}
+            >
+              <Ionicons
+                name="map-outline"
+                size={23}
+                color="#FFFFFF"
+                style={{ position: 'absolute', top: '50%', left: '50%', marginTop: -11.5, marginLeft: -11.5 }}
+              />
+            </TouchableOpacity>
+          </GlassSurface>
         </View>
 
         {/* TÍTULO */}
@@ -557,7 +559,7 @@ const listaFiltrada = useMemo(() => {
         </View>
 
         {/* PESQUISA */}
-        <View style={styles.searchContainer}>
+        <GlassSurface style={styles.searchContainer} intensity={25} borderRadius={17}>
           <View style={styles.searchIconContainer}>
             <Ionicons
               name="search"
@@ -586,7 +588,7 @@ const listaFiltrada = useMemo(() => {
               />
             </TouchableOpacity>
           ) : null}
-        </View>
+        </GlassSurface>
 
         {/* CATEGORIAS */}
         <View style={styles.filtersContainer}>
@@ -602,30 +604,37 @@ const listaFiltrada = useMemo(() => {
               return (
                 <TouchableOpacity
                   key={cat.id}
-                  style={[
-                    styles.chip,
-                    isActive && styles.chipActive,
-                  ]}
-                  onPress={() => setFiltroAtivo(cat.id)}
                   activeOpacity={0.82}
+                  onPress={() => setFiltroAtivo(cat.id)}
                 >
-                  {isActive && (
-                    <Ionicons
-                      name="checkmark"
-                      size={15}
-                      color="#0B2D6B"
-                      style={styles.chipIcon}
-                    />
-                  )}
-
-                  <Text
+                  <GlassSurface
                     style={[
-                      styles.chipText,
-                      isActive && styles.chipTextActive,
+                      styles.chip,
+                      isActive && styles.chipActive,
                     ]}
+                    intensity={isActive ? 30 : 15}
+                    borderRadius={20}
+                    backgroundColor={isActive ? '#FF9800' : undefined}
+                    borderColor={isActive ? '#FFB547' : undefined}
                   >
-                    {cat.label}
-                  </Text>
+                    {isActive && (
+                      <Ionicons
+                        name="checkmark"
+                        size={15}
+                        color="#0B2D6B"
+                        style={styles.chipIcon}
+                      />
+                    )}
+
+                    <Text
+                      style={[
+                        styles.chipText,
+                        isActive && styles.chipTextActive,
+                      ]}
+                    >
+                      {cat.label}
+                    </Text>
+                  </GlassSurface>
                 </TouchableOpacity>
               );
             })}
@@ -644,7 +653,7 @@ const listaFiltrada = useMemo(() => {
             </Text>
           </View>
 
-          <View style={styles.resultCounter}>
+          <GlassSurface style={styles.resultCounter} intensity={20} borderRadius={12}>
             <Text style={styles.resultCounterNumber}>
               {listaFiltrada.length}
             </Text>
@@ -654,7 +663,7 @@ const listaFiltrada = useMemo(() => {
                 ? 'LOCAL'
                 : 'LOCAIS'}
             </Text>
-          </View>
+          </GlassSurface>
         </View>
 
         {/* LISTAGEM */}
@@ -676,13 +685,13 @@ const listaFiltrada = useMemo(() => {
           }
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <View style={styles.emptyIconContainer}>
+              <GlassSurface style={styles.emptyIconContainer} intensity={20} borderRadius={23}>
                 <Ionicons
                   name="compass-outline"
                   size={42}
                   color="#FF9800"
                 />
-              </View>
+              </GlassSurface>
 
               <Text style={styles.emptyTitle}>
                 Nenhum local encontrado
@@ -774,17 +783,8 @@ const styles = StyleSheet.create({
   iconButton: {
     width: 42,
     height: 42,
-    borderRadius: 15,
-    backgroundColor: 'rgba(232, 238, 246, 0.13)',
-    borderWidth: 1,
-    borderColor: 'rgba(232, 238, 246, 0.35)',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
   },
 
   // TÍTULO
@@ -843,24 +843,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 51,
-    backgroundColor: 'rgba(232, 238, 246, 0.17)',
-    borderWidth: 1.2,
-    borderColor: 'rgba(232, 238, 246, 0.42)',
-    borderRadius: 17,
     paddingHorizontal: 12,
     marginBottom: 13,
-    shadowColor: '#000',
-    shadowOpacity: 0.14,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 3,
   },
 
   searchIconContainer: {
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: 'rgba(232, 238, 246, 0.12)',
+    backgroundColor: 'rgba(232, 238, 246, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 7,
@@ -901,21 +892,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 15,
     height: 36,
-    borderRadius: 20,
-    backgroundColor: 'rgba(232, 238, 246, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(232, 238, 246, 0.30)',
     flexShrink: 0,
   },
 
   chipActive: {
     backgroundColor: '#FF9800',
     borderColor: '#FFB547',
-    shadowColor: '#FF9800',
-    shadowOpacity: 0.28,
-    shadowRadius: 9,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 4,
   },
 
   chipIcon: {
@@ -965,10 +947,6 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 11,
     paddingVertical: 7,
-    borderRadius: 12,
-    backgroundColor: 'rgba(232, 238, 246, 0.13)',
-    borderWidth: 1,
-    borderColor: 'rgba(232, 238, 246, 0.25)',
   },
 
   resultCounterNumber: {
@@ -1000,21 +978,14 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(232, 238, 246, 0.15)',
-    borderWidth: 1.1,
-    borderColor: 'rgba(232, 238, 246, 0.36)',
-    borderRadius: 19,
     padding: 9,
     paddingRight: 39,
+    paddingTop: 8,
+    paddingBottom: 8,
     height: 94,
     marginBottom: 10,
     position: 'relative',
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 11,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
   },
 
   cardImageContainer: {
@@ -1022,9 +993,7 @@ const styles = StyleSheet.create({
     height: 72,
     borderRadius: 15,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(232, 238, 246, 0.48)',
-    backgroundColor: 'rgba(232, 238, 246, 0.12)',
+    backgroundColor: 'rgba(232, 238, 246, 0.08)',
   },
 
   cardImage: {
@@ -1097,9 +1066,7 @@ const styles = StyleSheet.create({
     width: 29,
     height: 29,
     borderRadius: 10,
-    backgroundColor: 'rgba(232, 238, 246, 0.13)',
-    borderWidth: 1,
-    borderColor: 'rgba(232, 238, 246, 0.24)',
+    backgroundColor: 'rgba(232, 238, 246, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1125,10 +1092,6 @@ const styles = StyleSheet.create({
   emptyIconContainer: {
     width: 72,
     height: 72,
-    borderRadius: 23,
-    backgroundColor: 'rgba(232, 238, 246, 0.13)',
-    borderWidth: 1,
-    borderColor: 'rgba(232, 238, 246, 0.30)',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 15,
